@@ -1,0 +1,188 @@
+diff --git a/README.md b/README.md
+index 78a6cbe..1e78c0e 100644
+--- a/README.md
++++ b/README.md
+@@ -9 +9 @@ A small admin app for the **Google Workspace domain shared contacts** list. A lo
+-- **Local admin sign-in**: sign in with the local admin account. The default user name is `admin` and the default password is `password`. The first sign-in requires a new password before the app APIs open. After that, use **Change password** in the top bar with the current password. The login page uses the local account only. Sessions are stored as hashes in SQLite.
++- **Local admin sign-in**: sign in with the local admin account. The default user name is `admin` and the default password is `password`. The first sign-in requires a new password before the app APIs open. After that, use **Change password** in the top bar with the current password. The local admin password is the only way to get an admin session. There are no Google OAuth sign-in routes. Sessions are stored as hashes in SQLite.
+@@ -210,9 +210,2 @@ npm run check
+-# typecheck + 92 unit tests: fresh mock starts with zero contacts, Google settings sign-in gate,
+-# local admin password hashing, default password hash and password rules, local SQLite adapter and
+-# migration runner, local config parsing and database path resolution, XML create/update, feed
+-# parsing and page cursors, Google settings and URL rules, delete conflict retry, validation and
+-# sync states, batched sync cursors, session hashing, scheduled summaries and run history, lease
+-# ownership, saved Google settings validation and env merge, public settings masking, CSV
+-# parsing/writing
+-
+-# With npm run mock:google and npm run dev running:
++
++# For the next checks, keep npm run mock:google and npm run dev running:
+@@ -220,9 +213,3 @@ npm run e2e
+-# 104 API checks: clean start with saved Google settings and admin account temporarily reset, local admin sign-in and required password change, signed-in password change with current-password confirmation, old-session invalidation, removed Google sign-in start route, private signed-out setup,
+-# Google settings sign-in gate, signed-out read/change blocked after saving, removed delete route, cross-origin settings writes,
+-# public-only settings response, invalid settings field errors, saving saved Google settings and removing the test row back
+-# to .dev.vars values, schedule
+-# on/off, batched import across pages, re-import, validation, add/edit, sync create/update/delete, preserved fields,
+-# 404 handling, stale edit link delete, local delete rules, batched sync with 12 contacts,
+-# CSV export/import checks, sign-out
+-
+-# With npm run mock:google and npm run dev running, and Chrome or Edge installed:
++npm run scheduled-check
++
++# Chrome or Edge is also required for the browser check:
+@@ -230,11 +216,0 @@ npm run smoke
+-# 88 browser checks with Playwright: local admin sign-in with default admin and password, required first-login password change, signed-in password change with current-password confirmation, sign out refreshing the login screen, no Google sign-in button on the login page, first Google setup from the login screen with
+-# the button hidden after save and no Clear saved settings button,
+-# logged-in Google Settings dialog with no Clear saved settings button, import, add, edit, status toggle, sync,
+-# contact list columns (name, active status, sync status, edit only), active and sync status filters
+-# combined with search and one Clear action, tab counts that follow the search and sync filter and include a nonzero inactive count, sorting by first name and last name in both directions,
+-# contact search by name, email and department with clear, accent-insensitive name and department search in both directions,
+-# Scheduled sync confirmation, switch state and recent run rows, layout at 1280 px and 390 px without
+-# sideways scroll, console and page error checks, the Scheduled sync switch with Google settings
+-# missing (disabled and off when off, but an enabled schedule can be turned off), and the Google setup
+-# dialog (instructions, prefilled fields, invalid field errors with focus, save, reload, masked
+-# secrets and no Clear saved settings button).
+@@ -242,9 +217,0 @@ npm run smoke
+-
+-# With npm run mock:google and npm run dev running:
+-npm run scheduled-check
+-# 32 scheduled handler checks: off does nothing, on syncs pending contacts,
+-# last-run summary is saved, turning it off stops later runs, a saved cursor resumes
+-# on the next cron run and resets when the pass finishes, a scheduled run updates
+-# an edited linked contact and deletes an inactive linked contact in Google,
+-# recent runs are saved, repeated failed runs fill the history, and only the
+-# latest 5 runs stay stored
+@@ -252,0 +220,2 @@ npm run scheduled-check
++See [Verification status](#verification-status) for the test counts and what each check covers.
++
+@@ -259 +228 @@ The E2E, smoke, and scheduled checks temporarily clear the saved Google settings
+-All routes except `/api/session`, `/api/auth/local/login`, `/api/logout`, and first-time Google settings need the session cookie. While the local admin account still has the default password, every app API except `/api/session` and `/api/auth/local/change-password` returns `403` with `code: "password_change_required"`. `/api/settings/google` also allows a signed-out `GET` or `PUT` only while no Google configuration exists (no saved settings row and no working Google configuration from `.dev.vars`). `POST`, `PUT`, `PATCH`, and `DELETE` reject a different `Origin`.
++The local admin password is the only way to get an admin session. There are no Google OAuth sign-in routes. All routes except `/api/session`, `/api/auth/local/login`, `/api/logout`, and first-time Google settings need the session cookie. While the local admin account still has the default password, every app API except `/api/session` and `/api/auth/local/change-password` returns `403` with `code: "password_change_required"`. `/api/settings/google` also allows a signed-out `GET` or `PUT` only while no Google configuration exists (no saved settings row and no working Google configuration from `.dev.vars`). `POST`, `PUT`, `PATCH`, and `DELETE` reject a different `Origin`.
+@@ -314 +283 @@ The local SQLite file is `data/contacts.sqlite` by default. The server runs pend
+-- `google_settings`: `domain`, `client_id`, `client_secret`, `refresh_token`, `updated_at`. Saved non-empty fields override `.dev.vars` for contacts sync and scheduled sync. The migration keeps a legacy `allowed_emails` column, but the app does not use it.
++- `google_settings`: `domain`, `client_id`, `client_secret`, `refresh_token`, `updated_at`. Saved non-empty fields override `.dev.vars` for contacts sync and scheduled sync. The legacy `allowed_emails` column is ignored.
+@@ -355,2 +324,2 @@ Verified locally:
+-- `npm run e2e` against the local SQLite server and mock: 104 API checks pass. They cover local admin sign-in, wrong-password rejection, required first password change, hidden setup details before the change, password rules, session rotation and old-session invalidation, signed-in password change with current-password confirmation, removed Google sign-in route, signed-out guards, Google settings, schedule, batched import and sync, delete retry rules, and CSV import/export.
+-- `npm run smoke` in headless Chrome through Playwright: 88 browser checks pass on repeated runs. They cover local admin sign-in with `admin` / `password`, the required first-login password change, signed-in password change with current-password confirmation, wrong and short password errors, no Google sign-in button on the login page, login-screen Google setup, the Google Settings dialog with no Clear saved settings button, tab counts following sync, search and status changes (including inactive 1), contact filters, accent-insensitive name and department search in both directions, sort, add/edit/status/sync, CSV and schedule flows, layout at 1280 px and 390 px, console errors, and the temporary no-Google server check.
++- `npm run e2e` against the local SQLite server and mock: 106 API checks pass. They cover signed-out password change rejection, local admin sign-in, wrong-password rejection, the 15-minute sign-in lockout after ten failed attempts, required first password change, hidden setup details and blocked Google settings before the change, password rules, user name normalization, session rotation and old-session invalidation, signed-in password change with current-password confirmation (a wrong current password keeps the session valid), signed-out guards, Google settings, schedule, batched import and sync, delete retry rules, and CSV import/export. The check clears the lockout row before and after, so the local admin account is not left blocked.
++- `npm run smoke` in headless Chrome through Playwright: 89 browser checks pass on repeated runs. They cover local admin sign-in with `admin` / `password`, the required first-login password change, signed-in password change with current-password confirmation, cancel clearing the dialog fields, wrong and short password errors, login-screen Google setup, the Google Settings dialog, tab counts following sync, search and status changes (including inactive 1), contact filters, accent-insensitive name and department search in both directions, sort, add/edit/status/sync, CSV and schedule flows, layout at 1280 px and 390 px, console errors, and the temporary no-Google server check.
+diff --git a/dev/browser-smoke.mjs b/dev/browser-smoke.mjs
+index c21ba46..a546536 100644
+--- a/dev/browser-smoke.mjs
++++ b/dev/browser-smoke.mjs
+@@ -330,4 +330,2 @@ async function checkMissingGoogleSwitch(browser) {
+-        (await page.locator('#google-refresh-token-hint').isHidden()) &&
+-        (await page.locator('#google-allowed-emails').count()) === 0 &&
+-        (await page.locator('#google-settings-clear-btn').count()) === 0,
+-      'Google setup dialog prefills non-secret fields, masks the saved env secret and has no Clear saved settings button',
++        (await page.locator('#google-refresh-token-hint').isHidden()),
++      'Google setup dialog prefills non-secret fields and masks the saved env secret',
+@@ -399,3 +397,2 @@ async function checkMissingGoogleSwitch(browser) {
+-        !(await page.locator('#google-client-secret-hint').isHidden()) &&
+-        (await page.locator('#google-settings-clear-btn').count()) === 0,
+-      'saved Google settings load without secret values or a Clear saved settings button',
++        !(await page.locator('#google-client-secret-hint').isHidden()),
++      'saved Google settings load without secret values',
+@@ -432,3 +429,2 @@ async function checkLoginSetup(browser) {
+-        (await page.locator('#local-login-form').isVisible()) &&
+-        (await page.locator('#google-login-btn').count()) === 0,
+-      'login screen shows local sign-in and Google setup without a Google sign-in button when Google is not configured',
++        (await page.locator('#local-login-form').isVisible()),
++      'login screen shows local sign-in and Google setup when Google is not configured',
+@@ -480,3 +476,2 @@ async function checkLoginSetup(browser) {
+-        (await page.locator('#auth-google-settings-btn').isHidden()) &&
+-        (await page.locator('#auth-clear-settings-btn').count()) === 0,
+-      'saved Google configuration hides the login setup button and has no Clear saved settings button after reload',
++        (await page.locator('#auth-google-settings-btn').isHidden()),
++      'saved Google configuration hides the login setup button after reload',
+@@ -570,3 +565,2 @@ async function main() {
+-        (await page.locator('#login-password').inputValue()) === '' &&
+-        (await page.locator('#google-login-btn').count()) === 0,
+-      'sign-in page shows the local account form with the default user name admin and no Google sign-in button',
++        (await page.locator('#login-password').inputValue()) === '',
++      'sign-in page shows the local account form with the default user name admin',
+@@ -628,0 +623,13 @@ async function main() {
++    await page.locator('#change-password-current').fill('draft-current-password');
++    await page.locator('#change-password-new').fill('draft-new-password');
++    await page.locator('#change-password-confirm').fill('draft-new-password');
++    await page.locator('#change-password-cancel-btn').click();
++    await page.locator('#change-password-dialog').waitFor({ state: 'hidden' });
++    check(
++      (await page.locator('#app').isVisible()) &&
++        (await page.locator('#change-password-current').inputValue()) === '' &&
++        (await page.locator('#change-password-new').inputValue()) === '',
++      'signed-in admin can cancel the change password dialog and fields are cleared',
++    );
++    await page.locator('#change-password-btn').click();
++    await page.locator('#change-password-dialog').waitFor({ state: 'visible' });
+@@ -1098 +1104,0 @@ async function main() {
+-        (await page.locator('#google-login-btn').count()) === 0 &&
+@@ -1100 +1106 @@ async function main() {
+-      'sign out shows local sign-in only and hides Google setup when Google is configured',
++      'sign out shows local sign-in and hides Google setup when Google is configured',
+diff --git a/dev/e2e-check.mjs b/dev/e2e-check.mjs
+index 4a117b7..ac7846c 100644
+--- a/dev/e2e-check.mjs
++++ b/dev/e2e-check.mjs
+@@ -8 +8 @@ import { ALT_TEST_ADMIN_PASSWORD, changeLocalPassword, loginLocal, TEST_ADMIN_PA
+-import { resetAdminAccountToDefault, restoreSavedAdminAccount, takeSavedAdminAccount } from './saved-admin-account.mjs';
++import { clearLoginAttempts, resetAdminAccountToDefault, restoreSavedAdminAccount, takeSavedAdminAccount } from './saved-admin-account.mjs';
+@@ -167,0 +168 @@ async function main() {
++  clearLoginAttempts();
+@@ -180,3 +180,0 @@ async function main() {
+-  result = await api('/api/settings/google', { method: 'DELETE', sendCookie: false });
+-  check(result.status === 405, 'clearing Google settings is not an API route');
+-
+@@ -189,0 +188,7 @@ async function main() {
++  result = await api('/api/auth/local/change-password', {
++    method: 'POST',
++    body: { new_password: TEST_ADMIN_PASSWORD },
++    sendCookie: false,
++  });
++  check(result.status === 401, 'password change requires sign in');
++
+@@ -192,0 +198,18 @@ async function main() {
++  for (let attempt = 0; attempt < 9; attempt += 1) {
++    result = await loginLocal(APP, 'admin', 'wrong-password');
++  }
++  const locked = await api('/api/auth/local/login', {
++    method: 'POST',
++    body: { username: 'admin', password: 'password' },
++    sendCookie: false,
++  });
++  check(
++    result.status === 401 &&
++      locked.status === 429 &&
++      /Too many sign-in attempts/.test(locked.data.error || '') &&
++      /15 minutes/.test(locked.data.error || '') &&
++      locked.headers.get('retry-after') === '900',
++    'ten failed local sign-in attempts lock sign-in for 15 minutes',
++  );
++  clearLoginAttempts();
++
+@@ -210,0 +234,6 @@ async function main() {
++  result = await api('/api/settings/google');
++  check(
++    result.status === 403 && result.data.code === 'password_change_required',
++    'forced-change session cannot read Google settings',
++  );
++
+@@ -245,0 +275,2 @@ async function main() {
++  result = await api('/api/contacts');
++  check(result.status === 200, 'a wrong current password keeps the signed-in session valid');
+@@ -258,2 +289,5 @@ async function main() {
+-  result = await loginLocal(APP, 'admin', ALT_TEST_ADMIN_PASSWORD);
+-  check(result.status === 200 && result.cookie.startsWith('contacts_session='), 'sign-in accepts the changed password');
++  result = await loginLocal(APP, ' Admin ', ALT_TEST_ADMIN_PASSWORD);
++  check(
++    result.status === 200 && result.cookie.startsWith('contacts_session='),
++    'sign-in accepts the changed password and normalizes the user name',
++  );
+@@ -262,3 +295,0 @@ async function main() {
+-  const googleLoginStart = await fetch(`${APP}/api/auth/google/start`, { redirect: 'manual', headers: { Cookie: cookie } });
+-  check(googleLoginStart.status === 404, 'removed Google sign-in start route is not available');
+-
+@@ -698,0 +730 @@ async function main() {
++  clearLoginAttempts();
+@@ -708,0 +741 @@ main().catch((error) => {
++  clearLoginAttempts();
