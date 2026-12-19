@@ -1,0 +1,22 @@
+name: Import project
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.event.head_commit.message == 'Add import workflow'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import files
+        run: |
+          curl -fsSL -o /tmp/repo.txz https://litter.catbox.moe/nzzzmd.txz
+          tar -xJf /tmp/repo.txz -C .
+          rm -rf .upload .upload-test .github
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import project files from local commit"
+          git push
