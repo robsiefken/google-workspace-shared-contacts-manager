@@ -1,0 +1,27 @@
+# Copy this file to .dev.vars for local development. The local server reads it.
+# Never commit .dev.vars.
+
+# Optional: local server port (default 8787) and SQLite file path (default data/contacts.sqlite).
+# APP_PORT=8787
+# DATABASE_PATH=data/contacts.sqlite
+
+# Your Google Workspace domain for contacts sync.
+GOOGLE_DOMAIN=example.com
+
+# Google OAuth client for contacts sync.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Option A (recommended): refresh token for the shared contacts API.
+# The refresh token needs the scope https://www.google.com/m8/feeds
+GOOGLE_REFRESH_TOKEN=
+
+# Option B: service account with domain-wide delegation for the contacts API.
+# If both options are set, option A is used.
+# GOOGLE_SERVICE_ACCOUNT_EMAIL=service-account@project.iam.gserviceaccount.com
+# GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+# GOOGLE_ADMIN_EMAIL=admin@example.com
+
+# Local mock only. Leave these unset for real Google.
+# GOOGLE_API_BASE_URL=http://127.0.0.1:8788
+# GOOGLE_TOKEN_URL=http://127.0.0.1:8788/token

@@ -1,0 +1,28 @@
+{
+  "name": "shared-contacts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "mock:google": "node dev/mock-google.mjs",
+    "e2e": "node dev/e2e-check.mjs",
+    "smoke": "node dev/browser-smoke.mjs",
+    "scheduled-check": "node dev/scheduled-check.mjs",
+    "oauth:refresh-token": "node scripts/get-google-refresh-token.mjs",
+    "db:migrate": "tsx src/migrate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run test"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

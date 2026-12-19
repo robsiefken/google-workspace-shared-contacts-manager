@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#123b2e" />
+    <title>Google Workspace Shared Contacts Manager</title>
+    <meta
+      name="description"
+      content="Manage Google Workspace domain shared contacts with a SQLite-backed contact list."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23126b52'/%3E%3Ccircle cx='12' cy='12.5' r='4' fill='%23fffdf8'/%3E%3Cpath d='M5.5 23.2c.9-3.2 3.4-4.9 6.5-4.9s5.6 1.7 6.5 4.9' fill='none' stroke='%23fffdf8' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M19.5 11h6M19.5 15.5h6M19.5 20h4' stroke='%23d7ef6b' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <svg class="svg-sprite" aria-hidden="true" focusable="false">
+      <symbol id="icon-mark" viewBox="0 0 32 32">
+        <rect width="32" height="32" rx="9" fill="#126b52" />
+        <circle cx="12" cy="12.5" r="4" fill="#fffdf8" />
+        <path d="M5.5 23.2c.9-3.2 3.4-4.9 6.5-4.9s5.6 1.7 6.5 4.9" fill="none" stroke="#fffdf8" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M19.5 11h6M19.5 15.5h6M19.5 20h4" stroke="#d7ef6b" stroke-width="2.2" stroke-linecap="round" />
+      </symbol>
+      <symbol id="icon-edit" viewBox="0 0 24 24">
+        <path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3Z" />
+        <path d="m13.5 7.5 3 3" />
+      </symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="icon-sync" viewBox="0 0 24 24">
+        <path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5" />
+        <path d="M4 4v4.5h4.5" />
+        <path d="M4 13a8 8 0 0 0 14.3 4.3L20 15.5" />
+        <path d="M20 20v-4.5h-4.5" />
+      </symbol>
+      <symbol id="icon-import" viewBox="0 0 24 24">
+        <path d="M12 4v11" />
+        <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+        <path d="M5 19h14" />
+      </symbol>
+      <symbol id="icon-export" viewBox="0 0 24 24">
+        <path d="M12 16V5" />
+        <path d="m7.5 9.5 4.5-4.5 4.5 4.5" />
+        <path d="M5 19h14" />
+      </symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="m16 16 4 4" />
+      </symbol>
+      <symbol id="icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+      <symbol id="icon-warning" viewBox="0 0 24 24">
+        <path d="M12 4 3.5 19h17L12 4Z" />
+        <path d="M12 9.5v4.5" />
+        <circle cx="12" cy="16.6" r=".8" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16" />
+        <path d="M9 7V4.5h6V7" />
+        <path d="m6.5 7 .8 12.5h9.4L17.5 7" />
+        <path d="M10 11v5M14 11v5" />
+      </symbol>
+      <symbol id="icon-logout" viewBox="0 0 24 24">
+        <path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4" />
+        <path d="m14 8 4 4-4 4" />
+        <path d="M18 12H9" />
+      </symbol>
+      <symbol id="icon-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 11v5" />
+        <circle cx="12" cy="8" r=".8" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="icon-lock" viewBox="0 0 24 24">
+        <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+        <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+      </symbol>
+    </svg>
+
+    <div id="boot" class="boot" role="status">
+      <span class="brand-mark brand-mark--pulse"><svg><use href="#icon-mark"></use></svg></span>
+      <p>Opening your directory...</p>
+    </div>
+
+    <!-- Sign in -->
+    <div id="auth-view" class="auth-shell" hidden>
+      <section class="auth-art" aria-label="About this app">
+        <div class="art-top">
+          <div class="brand brand--light">
+            <span class="brand-mark"><svg><use href="#icon-mark"></use></svg></span>
+            <span>Google Workspace Shared Contacts Manager</span>
+          </div>
+          <span class="art-tag">Directory manager</span>
+        </div>
+
+        <div class="art-main">
+          <p class="eyebrow eyebrow--lime">SQLite meets Google Workspace</p>
+          <h1>One contact list.<br />Everyone in step.</h1>
+          <p class="art-copy">
+            Import what is already in Google Workspace, keep every detail in SQLite, and push only the
+            changes you choose.
+          </p>
+        </div>
+
+        <div class="art-cards" aria-hidden="true">
+          <div class="art-card art-card--back">
+            <span class="art-avatar">SC</span>
+            <div><strong>Shared contact</strong><small>Directory</small></div>
+          </div>
+          <div class="art-card art-card--mid">
+            <span class="art-avatar">TC</span>
+            <div><strong>Team contact</strong><small>Shared list</small></div>
+          </div>
+          <div class="art-card art-card--front">
+            <span class="art-avatar">DC</span>
+            <div><strong>Domain contact</strong><small>Google Workspace</small></div>
+            <span class="art-status">Active</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="auth-panel">
+        <div class="auth-card">
+          <div class="brand auth-panel-brand">
+            <span class="brand-mark"><svg><use href="#icon-mark"></use></svg></span>
+            <span>Google Workspace Shared Contacts Manager</span>
+          </div>
+          <p class="eyebrow">Admin sign in</p>
+          <h2 class="auth-title">Welcome back.</h2>
+          <p class="auth-copy">
+            Sign in to manage the shared address book and sync it with your Google Workspace domain.
+          </p>
+
+          <div id="auth-setup-note" class="banner banner--warning" role="alert" hidden></div>
+
+          <div class="form-stack">
+            <form id="local-login-form" class="form-stack local-login-form" novalidate>
+              <div class="field">
+                <label for="login-username">User name</label>
+                <input
+                  id="login-username"
+                  name="username"
+                  value="admin"
+                  maxlength="100"
+                  autocomplete="username"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  required
+                />
+              </div>
+              <div class="field">
+                <label for="login-password">Password</label>
+                <input
+                  id="login-password"
+                  name="password"
+                  type="password"
+                  maxlength="128"
+                  autocomplete="current-password"
+                  required
+                />
+              </div>
+              <p class="field-hint">First sign-in uses <code>admin</code> and <code>password</code>. You must change the password before you continue.</p>
+              <button id="local-login-btn" class="btn btn--primary btn--large btn--full" type="submit">
+                Sign in
+              </button>
+            </form>
+            <p id="login-error" class="form-alert" role="alert" hidden></p>
+            <button id="auth-google-settings-btn" class="btn btn--ghost btn--full" type="button" hidden>
+              <svg class="icon"><use href="#icon-info"></use></svg>
+              <span>Google setup</span>
+            </button>
+          </div>
+          <p class="auth-foot">
+            <svg class="icon"><use href="#icon-lock"></use></svg>
+            Sign-in keeps this browser open for seven days.
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <!-- App -->
+    <div id="app" class="app" hidden>
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark"><svg><use href="#icon-mark"></use></svg></span>
+          <span>Google Workspace Shared Contacts Manager</span>
+        </div>
+        <div class="topbar-meta">
+          <span id="domain-pill" class="domain-pill"><span class="domain-dot"></span><span id="domain-pill-text">No domain set</span></span>
+          <button id="google-settings-btn" class="btn btn--ghost btn--small" type="button">
+            <svg class="icon"><use href="#icon-info"></use></svg>
+            <span>Google Settings</span>
+          </button>
+          <button id="change-password-btn" class="btn btn--ghost btn--small" type="button">
+            <span>Change password</span>
+          </button>
+          <button id="logout-btn" class="btn btn--ghost btn--small" type="button">
+            <svg class="icon"><use href="#icon-logout"></use></svg>
+            <span>Sign out</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="page">
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow">Domain shared address book</p>
+            <h1>Contacts</h1>
+            <p class="hero-sub">
+              Keep your SQLite contact list and Google Workspace shared contacts in step.
+            </p>
+          </div>
+          <div class="hero-actions">
+            <button id="import-btn" class="btn btn--ghost" type="button">
+              <svg class="icon"><use href="#icon-import"></use></svg>
+              <span id="import-btn-label">Import from Google</span>
+            </button>
+            <button id="sync-btn" class="btn btn--primary" type="button">
+              <svg class="icon"><use href="#icon-sync"></use></svg>
+              <span id="sync-btn-label">Sync to Google</span>
+              <span id="sync-badge" class="btn-badge" hidden>0</span>
+            </button>
+          </div>
+        </section>
+
+        <section id="setup-banner" class="banner banner--warning" role="status" hidden></section>
+
+        <section class="stats" aria-label="Contact summary">
+          <article class="stat">
+            <div class="stat-head"><span>Total contacts</span><span class="stat-dot"></span></div>
+            <strong id="stat-total" class="stat-value">0</strong>
+            <span class="stat-caption">records in SQLite</span>
+          </article>
+          <article class="stat stat--active">
+            <div class="stat-head"><span>Active</span><span class="stat-dot"></span></div>
+            <strong id="stat-active" class="stat-value">0</strong>
+            <span class="stat-caption">stay in Google shared contacts</span>
+          </article>
+          <article class="stat stat--inactive">
+            <div class="stat-head"><span>Inactive</span><span class="stat-dot"></span></div>
+            <strong id="stat-inactive" class="stat-value">0</strong>
+            <span class="stat-caption">removed on the next sync</span>
+          </article>
+          <article id="stat-pending-card" class="stat stat--pending">
+            <div class="stat-head"><span>Pending changes</span><span class="stat-dot"></span></div>
+            <strong id="stat-pending" class="stat-value">0</strong>
+            <span id="stat-pending-caption" class="stat-caption">all changes synced</span>
+          </article>
+        </section>
+
+        <section id="schedule-card" class="schedule" aria-labelledby="schedule-title">
+          <div class="schedule-main">
+            <span class="schedule-icon" aria-hidden="true"><svg class="icon"><use href="#icon-sync"></use></svg></span>
+            <div>
+              <p class="eyebrow">Automation</p>
+              <h2 id="schedule-title">Scheduled sync</h2>
+              <p id="schedule-description" class="schedule-copy">Turn this on to send pending changes to Google automatically on the 15-minute schedule.</p>
+            </div>
+          </div>
+          <div class="schedule-side">
+            <label class="switch" for="schedule-toggle">
+              <input id="schedule-toggle" type="checkbox" role="switch" aria-label="Scheduled sync" aria-describedby="schedule-description" />
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <span id="schedule-toggle-label" class="switch-label">Off</span>
+            </label>
+          </div>
+          <div id="schedule-last" class="schedule-last" hidden></div>
+        </section>
+
+        <section class="panel" aria-label="Contacts">
+          <div class="panel-head">
+            <div class="tabs" role="group" aria-label="Filter by active status">
+              <button class="tab is-active" type="button" aria-pressed="true" data-filter="all">
+                All <span id="tab-all-count" class="tab-count">0</span>
+              </button>
+              <button class="tab" type="button" aria-pressed="false" data-filter="active">
+                Active <span id="tab-active-count" class="tab-count">0</span>
+              </button>
+              <button class="tab" type="button" aria-pressed="false" data-filter="inactive">
+                Inactive <span id="tab-inactive-count" class="tab-count">0</span>
+              </button>
+            </div>
+            <div class="panel-tools">
+              <select id="sync-filter" class="filter-select" aria-label="Filter by Google sync status">
+                <option value="all">All sync statuses</option>
+                <option value="synced">Synced</option>
+                <option value="pending_create">Not in Google</option>
+                <option value="pending_update">Update pending</option>
+                <option value="pending_delete">Removal pending</option>
+                <option value="none">Local only</option>
+              </select>
+              <select id="sort-filter" class="filter-select" aria-label="Sort contacts">
+                <option value="last_asc">Last name (A-Z)</option>
+                <option value="last_desc">Last name (Z-A)</option>
+                <option value="first_asc">First name (A-Z)</option>
+                <option value="first_desc">First name (Z-A)</option>
+              </select>
+              <label class="search" for="search-input">
+                <svg class="icon"><use href="#icon-search"></use></svg>
+                <input
+                  id="search-input"
+                  type="search"
+                  aria-label="Search contacts"
+                  placeholder="Search name, email or department"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </label>
+              <button id="csv-import-btn" class="btn btn--ghost btn--small" type="button" title="Add new contacts from a CSV file">
+                <svg class="icon"><use href="#icon-import"></use></svg>
+                <span>Import CSV</span>
+              </button>
+              <button id="csv-export-btn" class="btn btn--ghost btn--small" type="button" title="Download all SQLite contacts as a CSV backup">
+                <svg class="icon"><use href="#icon-export"></use></svg>
+                <span>Export CSV</span>
+              </button>
+              <button id="add-btn" class="btn btn--dark" type="button">
+                <svg class="icon"><use href="#icon-plus"></use></svg>
+                <span>Add contact</span>
+              </button>
+              <input id="csv-file-input" type="file" accept=".csv,text/csv" hidden />
+            </div>
+          </div>
+
+          <div id="table-wrap" class="table-wrap">
+            <table class="contacts-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Active status</th>
+                  <th scope="col">Sync status</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="contacts-body"></tbody>
+            </table>
+          </div>
+
+          <div id="empty-state" class="empty" hidden></div>
+
+          <div class="panel-foot">
+            <span id="row-count">Showing 0 contacts</span>
+            <span class="panel-foot-note">Google can take up to 24 hours to show changes.</span>
+          </div>
+        </section>
+      </main>
+
+      <footer class="page-foot">
+        <span>Google Workspace Shared Contacts Manager</span>
+        <span class="foot-dot"></span>
+        <span>SQLite is your working list. Google Workspace is the shared address book.</span>
+      </footer>
+    </div>
+
+    <!-- Add / edit contact -->
+    <dialog id="contact-dialog" class="modal" aria-labelledby="contact-dialog-title">
+      <form id="contact-form" class="modal-card" novalidate>
+        <header class="modal-head">
+          <div>
+            <p class="eyebrow">Directory record</p>
+            <h2 id="contact-dialog-title">Add contact</h2>
+          </div>
+          <button class="icon-btn" type="button" data-close-dialog aria-label="Close dialog">
+            <svg class="icon"><use href="#icon-close"></use></svg>
+          </button>
+        </header>
+
+        <div class="modal-body">
+          <div id="contact-form-error" class="form-alert" role="alert" hidden></div>
+          <input id="contact-id" type="hidden" />
+
+          <div class="field-row">
+            <div class="field">
+              <label for="contact-first">First name</label>
+              <input id="contact-first" name="first_name" maxlength="100" autocomplete="off" />
+              <p class="field-error" data-error-for="first_name"></p>
+            </div>
+            <div class="field">
+              <label for="contact-last">Last name</label>
+              <input id="contact-last" name="last_name" maxlength="100" autocomplete="off" />
+              <p class="field-error" data-error-for="last_name"></p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="contact-email">Email address</label>
+            <input
+              id="contact-email"
+              name="email"
+              type="email"
+              maxlength="254"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="name@example.com"
+            />
+            <p class="field-error" data-error-for="email"></p>
+          </div>
+
+          <div class="field">
+            <label for="contact-department">Department <span class="label-optional">Optional</span></label>
+            <input id="contact-department" name="department" maxlength="100" autocomplete="off" />
+            <p class="field-error" data-error-for="department"></p>
+          </div>
+
+          <fieldset class="field">
+            <legend>Status</legend>
+            <div class="segmented">
+              <label>
+                <input type="radio" name="active" value="true" checked />
+                <span>Active</span>
+              </label>
+              <label>
+                <input type="radio" name="active" value="false" />
+                <span>Inactive</span>
+              </label>
+            </div>
+            <p id="status-hint" class="field-hint"></p>
+          </fieldset>
+
+          <p id="contact-google-note" class="google-note" hidden></p>
+        </div>
+
+        <footer class="modal-foot">
+          <button id="delete-contact-btn" class="btn btn--danger-ghost btn--small" type="button" hidden>
+            <svg class="icon"><use href="#icon-trash"></use></svg>
+            <span>Delete local record</span>
+          </button>
+          <div class="modal-foot-right">
+            <button class="btn btn--ghost" type="button" data-close-dialog>Cancel</button>
+            <button id="contact-save-btn" class="btn btn--primary" type="submit">Save contact</button>
+          </div>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- Google OAuth setup -->
+    <dialog id="google-settings-dialog" class="modal modal--wide" aria-labelledby="google-settings-title">
+      <form id="google-settings-form" class="modal-card" novalidate>
+        <header class="modal-head">
+          <div>
+            <p class="eyebrow">Google OAuth</p>
+            <h2 id="google-settings-title">Connect Google Workspace</h2>
+          </div>
+          <button class="icon-btn" type="button" data-close-dialog aria-label="Close dialog">
+            <svg class="icon"><use href="#icon-close"></use></svg>
+          </button>
+        </header>
+
+        <div class="modal-body">
+          <div id="google-settings-error" class="form-alert" role="alert" hidden></div>
+
+          <section class="setup-guide" aria-label="Google setup instructions">
+            <div class="setup-guide-block">
+              <h3>In Google Cloud Console</h3>
+              <ol>
+                <li>Create or select a Google Cloud project.</li>
+                <li>Enable the <strong>Contacts API</strong> (Domain Shared Contacts API).</li>
+                <li>Configure the OAuth consent screen as <strong>Internal</strong> and add the scope <code>https://www.google.com/m8/feeds</code>.</li>
+                <li>Create an OAuth client ID of type <strong>Web application</strong> and add <code>http://127.0.0.1:53682/</code> as an authorized redirect URI.</li>
+                <li>Run <code>npm run oauth:refresh-token</code>, sign in as a super admin, and copy the refresh token it prints.</li>
+              </ol>
+            </div>
+            <div class="setup-guide-block">
+              <h3>In this app</h3>
+              <ol>
+                <li>Enter the Workspace domain, OAuth client ID, client secret and refresh token below.</li>
+                <li>Select <strong>Save settings</strong>. The app saves them in the local SQLite database and uses them for contacts sync. Empty fields use the values in <code>.dev.vars</code>.</li>
+                <li>After saving, use <strong>Import from Google</strong> or <strong>Sync to Google</strong>.</li>
+              </ol>
+            </div>
+          </section>
+
+          <div class="field">
+            <label for="google-domain">Google Workspace domain</label>
+            <input id="google-domain" name="domain" maxlength="253" autocomplete="off" spellcheck="false" placeholder="example.com" aria-required="true" aria-describedby="google-domain-error" />
+            <p id="google-domain-error" class="field-error" data-google-error-for="domain"></p>
+          </div>
+
+          <div class="field">
+            <label for="google-client-id">OAuth client ID</label>
+            <input id="google-client-id" name="client_id" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="1234567890-abc.apps.googleusercontent.com" aria-required="true" aria-describedby="google-client-id-error" />
+            <p id="google-client-id-error" class="field-error" data-google-error-for="client_id"></p>
+          </div>
+
+          <div class="field">
+            <label for="google-client-secret">OAuth client secret</label>
+            <input id="google-client-secret" name="client_secret" type="password" maxlength="2048" autocomplete="new-password" spellcheck="false" aria-required="true" aria-describedby="google-client-secret-hint google-client-secret-error" />
+            <p id="google-client-secret-hint" class="field-hint" hidden>Saved. Leave blank to keep the current secret.</p>
+            <p id="google-client-secret-error" class="field-error" data-google-error-for="client_secret"></p>
+          </div>
+
+          <div class="field">
+            <label for="google-refresh-token">OAuth refresh token</label>
+            <input id="google-refresh-token" name="refresh_token" type="password" maxlength="2048" autocomplete="off" spellcheck="false" aria-required="true" aria-describedby="google-refresh-token-hint google-refresh-token-error" />
+            <p id="google-refresh-token-hint" class="field-hint" hidden>Saved. Leave blank to keep the current refresh token.</p>
+            <p id="google-refresh-token-error" class="field-error" data-google-error-for="refresh_token"></p>
+          </div>
+
+        </div>
+
+        <footer class="modal-foot">
+          <div class="modal-foot-right">
+            <button class="btn btn--ghost" type="button" data-close-dialog>Cancel</button>
+            <button id="google-settings-save-btn" class="btn btn--primary" type="submit">Save settings</button>
+          </div>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- Required first sign-in password change -->
+    <dialog id="change-password-dialog" class="modal modal--narrow" aria-labelledby="change-password-title">
+      <form id="change-password-form" class="modal-card" novalidate>
+        <header class="modal-head">
+          <div>
+            <p id="change-password-eyebrow" class="eyebrow">First sign in</p>
+            <h2 id="change-password-title">Change your password</h2>
+          </div>
+        </header>
+        <div class="modal-body">
+          <p id="change-password-note" class="confirm-note">This local admin account still uses the default password. Choose a new password before you continue.</p>
+          <div id="change-password-error" class="form-alert" role="alert" hidden></div>
+          <div id="change-password-current-field" class="field" hidden>
+            <label for="change-password-current">Current password</label>
+            <input
+              id="change-password-current"
+              name="current_password"
+              type="password"
+              maxlength="128"
+              autocomplete="current-password"
+              aria-describedby="change-password-current-error"
+            />
+            <p id="change-password-current-error" class="field-error"></p>
+          </div>
+          <div class="field">
+            <label for="change-password-new">New password</label>
+            <input
+              id="change-password-new"
+              name="new_password"
+              type="password"
+              maxlength="128"
+              autocomplete="new-password"
+              aria-required="true"
+              aria-describedby="change-password-hint change-password-new-error"
+            />
+            <p id="change-password-hint" class="field-hint">Use at least 8 characters. Do not use <code>password</code> or your user name.</p>
+            <p id="change-password-new-error" class="field-error"></p>
+          </div>
+          <div class="field">
+            <label for="change-password-confirm">Confirm new password</label>
+            <input
+              id="change-password-confirm"
+              name="confirm_password"
+              type="password"
+              maxlength="128"
+              autocomplete="new-password"
+              aria-required="true"
+              aria-describedby="change-password-confirm-error"
+            />
+            <p id="change-password-confirm-error" class="field-error"></p>
+          </div>
+        </div>
+        <footer class="modal-foot">
+          <div class="modal-foot-right">
+            <button id="change-password-cancel-btn" class="btn btn--ghost" type="button" data-close-dialog hidden>Cancel</button>
+            <button id="change-password-save-btn" class="btn btn--primary" type="submit">Save new password</button>
+          </div>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- Generic confirmation -->
+    <dialog id="confirm-dialog" class="modal modal--narrow" aria-labelledby="confirm-title">
+      <div class="modal-card">
+        <header class="modal-head">
+          <div>
+            <p id="confirm-eyebrow" class="eyebrow">Confirm</p>
+            <h2 id="confirm-title">Are you sure?</h2>
+          </div>
+          <button class="icon-btn" type="button" data-close-dialog aria-label="Close dialog">
+            <svg class="icon"><use href="#icon-close"></use></svg>
+          </button>
+        </header>
+        <div id="confirm-body" class="modal-body"></div>
+        <footer class="modal-foot">
+          <div class="modal-foot-right">
+            <button id="confirm-cancel-btn" class="btn btn--ghost" type="button">Cancel</button>
+            <button id="confirm-ok-btn" class="btn btn--primary" type="button">Continue</button>
+          </div>
+        </footer>
+      </div>
+    </dialog>
+
+    <!-- Import / sync result -->
+    <dialog id="result-dialog" class="modal modal--narrow" aria-labelledby="result-title">
+      <div class="modal-card">
+        <header class="modal-head">
+          <div>
+            <p id="result-eyebrow" class="eyebrow">Result</p>
+            <h2 id="result-title">Finished</h2>
+          </div>
+          <button class="icon-btn" type="button" data-close-dialog aria-label="Close dialog">
+            <svg class="icon"><use href="#icon-close"></use></svg>
+          </button>
+        </header>
+        <div id="result-body" class="modal-body"></div>
+        <footer class="modal-foot">
+          <div class="modal-foot-right">
+            <button class="btn btn--primary" type="button" data-close-dialog>Close</button>
+          </div>
+        </footer>
+      </div>
+    </dialog>
+
+    <div id="toast-stack" class="toast-stack" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
