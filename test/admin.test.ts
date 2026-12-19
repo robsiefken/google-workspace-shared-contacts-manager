@@ -35,6 +35,7 @@ describe('local admin validation', () => {
     expect(validateNewPassword('short', 'admin')).toContain('at least 8');
     expect(validateNewPassword('password', 'admin')).toContain('default password');
     expect(validateNewPassword('admin', 'admin')).not.toBeNull();
+    expect(validateNewPassword(' Admin ', 'admin')).not.toBeNull();
     expect(validateNewPassword('a'.repeat(129), 'admin')).toContain('128');
     expect(validateNewPassword('new-password-1', 'admin')).toBeNull();
   });

@@ -291,8 +291,7 @@ async function handleLocalLogin(request: Request, env: Env, url: URL): Promise<R
   if (!username || !password) return errorResponse('Enter your user name and password.', 400);
 
   const now = Date.now();
-  const clientKey = LOGIN_ATTEMPT_KEY;
-  let attempt = await getLoginAttemptRow(env.DB, clientKey);
+  let attempt = await getLoginAttemptRow(env.DB, LOGIN_ATTEMPT_KEY);
   if (attempt && now - Number(attempt.window_started_at) > LOGIN_FAILURE_WINDOW_MS && Number(attempt.blocked_until) <= now) {
     attempt = null;
   }
@@ -308,12 +307,12 @@ async function handleLocalLogin(request: Request, env: Env, url: URL): Promise<R
   const account = await getAdminAccountRow(env.DB);
   // Always run the hash check so a wrong user name and a wrong password take the same time.
   const passwordOk = account ? await verifyPassword(password, account.password_hash) : false;
-  const valid = Boolean(account) && normalizeUsername(account?.username) === username && passwordOk;
+  const valid = account !== null && normalizeUsername(account.username) === username && passwordOk;
   if (!valid) {
     const failures = (attempt ? Number(attempt.failures) : 0) + 1;
     const windowStartedAt = attempt ? Number(attempt.window_started_at) : now;
     await saveLoginAttemptRow(env.DB, {
-      client_key: clientKey,
+      client_key: LOGIN_ATTEMPT_KEY,
       failures,
       window_started_at: windowStartedAt,
       blocked_until: failures >= MAX_LOGIN_FAILURES ? now + LOGIN_BLOCK_MS : 0,
@@ -321,7 +320,7 @@ async function handleLocalLogin(request: Request, env: Env, url: URL): Promise<R
     return errorResponse('User name or password is incorrect.', 401);
   }
 
-  await deleteLoginAttemptRow(env.DB, clientKey);
+  await deleteLoginAttemptRow(env.DB, LOGIN_ATTEMPT_KEY);
   const session = await startLocalSession(env, url);
   console.log(`Local sign-in: ${username}`);
   return jsonResponse(await authenticatedSessionBody(env), 200, { 'Set-Cookie': session.cookie });
@@ -336,7 +335,7 @@ async function handleLocalChangePassword(request: Request, env: Env, url: URL): 
   if (!raw) return errorResponse('Send a JSON object with a new password.', 400);
   const account = await getAdminAccountRow(env.DB);
   if (!account) return errorResponse('The local admin account is missing. Apply the database migrations.', 500);
-  const forcedChange = Boolean(Number(account.must_change_password));
+  const forcedChange = Boolean(account.must_change_password);
   if (!forcedChange) {
     const currentPassword = typeof raw.current_password === 'string' ? raw.current_password : '';
     if (!currentPassword) {

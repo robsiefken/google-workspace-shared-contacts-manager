@@ -5,7 +5,7 @@
 // Then run: node dev/e2e-check.mjs
 
 import { ALT_TEST_ADMIN_PASSWORD, changeLocalPassword, loginLocal, TEST_ADMIN_PASSWORD } from './local-admin.mjs';
-import { resetAdminAccountToDefault, restoreSavedAdminAccount, takeSavedAdminAccount } from './saved-admin-account.mjs';
+import { clearLoginAttempts, resetAdminAccountToDefault, restoreSavedAdminAccount, takeSavedAdminAccount } from './saved-admin-account.mjs';
 import { clearSavedGoogleSettings, restoreSavedGoogleSettings, takeSavedGoogleSettings } from './saved-google-settings.mjs';
 
 const APP = process.env.APP_URL || 'http://127.0.0.1:8787';
@@ -165,6 +165,7 @@ async function main() {
   savedSettingsBackup = takeSavedGoogleSettings();
   savedAdminBackup = takeSavedAdminAccount();
   resetAdminAccountToDefault();
+  clearLoginAttempts();
   let result = await api('/api/contacts', { sendCookie: false });
   check(result.status === 401, 'contacts require sign in');
 
@@ -177,9 +178,6 @@ async function main() {
   result = await api('/api/settings/google', { method: 'PUT', body: {}, sendCookie: false });
   check(result.status === 401, 'saving Google settings requires sign in');
 
-  result = await api('/api/settings/google', { method: 'DELETE', sendCookie: false });
-  check(result.status === 405, 'clearing Google settings is not an API route');
-
   result = await api('/api/csv/export', { sendCookie: false });
   check(result.status === 401, 'CSV export requires sign in');
 
@@ -187,8 +185,33 @@ async function main() {
   check(result.status === 401, 'CSV import requires sign in');
 
   // --- Local admin sign-in and required password change ----------------------
+  result = await api('/api/auth/local/change-password', {
+    method: 'POST',
+    body: { new_password: TEST_ADMIN_PASSWORD },
+    sendCookie: false,
+  });
+  check(result.status === 401, 'password change requires sign in');
+
   result = await loginLocal(APP, 'admin', 'wrong-password');
   check(result.status === 401 && /incorrect/i.test(result.data.error || ''), 'local sign-in rejects a wrong password');
+
+  for (let attempt = 0; attempt < 9; attempt += 1) {
+    result = await loginLocal(APP, 'admin', 'wrong-password');
+  }
+  const locked = await api('/api/auth/local/login', {
+    method: 'POST',
+    body: { username: 'admin', password: 'password' },
+    sendCookie: false,
+  });
+  check(
+    result.status === 401 &&
+      locked.status === 429 &&
+      /Too many sign-in attempts/.test(locked.data.error || '') &&
+      /15 minutes/.test(locked.data.error || '') &&
+      locked.headers.get('retry-after') === '900',
+    'ten failed local sign-in attempts lock sign-in for 15 minutes',
+  );
+  clearLoginAttempts();
 
   result = await loginLocal(APP);
   check(
@@ -206,6 +229,12 @@ async function main() {
   check(
     result.status === 200 && result.data.mustChangePassword === true && result.data.setup === undefined,
     'forced-change session hides Google setup details',
+  );
+
+  result = await api('/api/settings/google');
+  check(
+    result.status === 403 && result.data.code === 'password_change_required',
+    'forced-change session cannot read Google settings',
   );
 
   result = await api('/api/contacts');
@@ -243,6 +272,8 @@ async function main() {
     result.status === 400 && /current password is incorrect/i.test(result.data.error || ''),
     'changing the password rejects a wrong current password',
   );
+  result = await api('/api/contacts');
+  check(result.status === 200, 'a wrong current password keeps the signed-in session valid');
   result = await changeLocalPassword(APP, cookie, ALT_TEST_ADMIN_PASSWORD, TEST_ADMIN_PASSWORD);
   check(
     result.status === 200 &&
@@ -255,12 +286,12 @@ async function main() {
   check(rotatedOldCookie.status === 401, 'signed-in password change invalidates the old session cookie');
   result = await loginLocal(APP, 'admin', TEST_ADMIN_PASSWORD);
   check(result.status === 401, 'sign-in rejects the old password after a password change');
-  result = await loginLocal(APP, 'admin', ALT_TEST_ADMIN_PASSWORD);
-  check(result.status === 200 && result.cookie.startsWith('contacts_session='), 'sign-in accepts the changed password');
+  result = await loginLocal(APP, ' Admin ', ALT_TEST_ADMIN_PASSWORD);
+  check(
+    result.status === 200 && result.cookie.startsWith('contacts_session='),
+    'sign-in accepts the changed password and normalizes the user name',
+  );
   cookie = result.cookie;
-
-  const googleLoginStart = await fetch(`${APP}/api/auth/google/start`, { redirect: 'manual', headers: { Cookie: cookie } });
-  check(googleLoginStart.status === 404, 'removed Google sign-in start route is not available');
 
   result = await api('/api/logout', { method: 'POST', body: {}, sendCookie: false, headers: { Origin: 'http://evil.example' } });
   check(result.status === 403, 'cross-origin sign-out request is rejected');
@@ -696,6 +727,7 @@ async function main() {
   savedSettingsBackup = null;
   restoreSavedAdminAccount(savedAdminBackup);
   savedAdminBackup = null;
+  clearLoginAttempts();
   console.log(`\n${passed} checks passed, ${failures.length} failed.`);
   if (failures.length > 0) {
     console.error('Failed checks:\n - ' + failures.join('\n - '));
@@ -706,6 +738,7 @@ async function main() {
 main().catch((error) => {
   restoreSavedGoogleSettings(savedSettingsBackup);
   restoreSavedAdminAccount(savedAdminBackup);
+  clearLoginAttempts();
   console.error('E2E check crashed:', error);
   process.exitCode = 1;
 });

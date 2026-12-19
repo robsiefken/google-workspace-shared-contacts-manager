@@ -6,7 +6,7 @@ A small admin app for the **Google Workspace domain shared contacts** list. A lo
 - **Local SQLite file** (`data/contacts.sqlite`): stores first name, last name, email address, department name, active/inactive status, and the link back to the Google contact. No Cloudflare account or D1 database is needed.
 - **CSV import and export**: download all contacts as a CSV backup, and add new contacts in bulk from a CSV file.
 - **Google Domain Shared Contacts API**: Atom/XML feed with OAuth 2.0. Use an OAuth refresh token (recommended) or a service account with domain-wide delegation.
-- **Local admin sign-in**: sign in with the local admin account. The default user name is `admin` and the default password is `password`. The first sign-in requires a new password before the app APIs open. After that, use **Change password** in the top bar with the current password. The login page uses the local account only. Sessions are stored as hashes in SQLite.
+- **Local admin sign-in**: sign in with the local admin account. The default user name is `admin` and the default password is `password`. The first sign-in requires a new password before the app APIs open. After that, use **Change password** in the top bar with the current password. The local admin password is the only way to get an admin session. There are no Google OAuth sign-in routes. Sessions are stored as hashes in SQLite.
 - **Optional scheduled sync**: the local server checks every 15 minutes and can send pending changes to Google automatically. It stays off until an admin turns it on in the app.
 
 > The Domain Shared Contacts API manages **external** contacts that are shared with everyone in the domain. Do not use it for internal Workspace users or Google Groups; those belong to the Directory API. Google can take up to 24 hours to show changes in autocomplete and the contact manager.
@@ -207,48 +207,17 @@ Open <http://127.0.0.1:8787> and sign in with the local admin account (`admin` /
 
 ```bash
 npm run check
-# typecheck + 92 unit tests: fresh mock starts with zero contacts, Google settings sign-in gate,
-# local admin password hashing, default password hash and password rules, local SQLite adapter and
-# migration runner, local config parsing and database path resolution, XML create/update, feed
-# parsing and page cursors, Google settings and URL rules, delete conflict retry, validation and
-# sync states, batched sync cursors, session hashing, scheduled summaries and run history, lease
-# ownership, saved Google settings validation and env merge, public settings masking, CSV
-# parsing/writing
 
-# With npm run mock:google and npm run dev running:
+# For the next checks, keep npm run mock:google and npm run dev running:
 npm run e2e
-# 104 API checks: clean start with saved Google settings and admin account temporarily reset, local admin sign-in and required password change, signed-in password change with current-password confirmation, old-session invalidation, removed Google sign-in start route, private signed-out setup,
-# Google settings sign-in gate, signed-out read/change blocked after saving, removed delete route, cross-origin settings writes,
-# public-only settings response, invalid settings field errors, saving saved Google settings and removing the test row back
-# to .dev.vars values, schedule
-# on/off, batched import across pages, re-import, validation, add/edit, sync create/update/delete, preserved fields,
-# 404 handling, stale edit link delete, local delete rules, batched sync with 12 contacts,
-# CSV export/import checks, sign-out
-
-# With npm run mock:google and npm run dev running, and Chrome or Edge installed:
-npm run smoke
-# 88 browser checks with Playwright: local admin sign-in with default admin and password, required first-login password change, signed-in password change with current-password confirmation, sign out refreshing the login screen, no Google sign-in button on the login page, first Google setup from the login screen with
-# the button hidden after save and no Clear saved settings button,
-# logged-in Google Settings dialog with no Clear saved settings button, import, add, edit, status toggle, sync,
-# contact list columns (name, active status, sync status, edit only), active and sync status filters
-# combined with search and one Clear action, tab counts that follow the search and sync filter and include a nonzero inactive count, sorting by first name and last name in both directions,
-# contact search by name, email and department with clear, accent-insensitive name and department search in both directions,
-# Scheduled sync confirmation, switch state and recent run rows, layout at 1280 px and 390 px without
-# sideways scroll, console and page error checks, the Scheduled sync switch with Google settings
-# missing (disabled and off when off, but an enabled schedule can be turned off), and the Google setup
-# dialog (instructions, prefilled fields, invalid field errors with focus, save, reload, masked
-# secrets and no Clear saved settings button).
-# Set SMOKE_BROWSER_PATH to choose a browser executable, or SMOKE_HEADED=1 to watch the run.
-
-# With npm run mock:google and npm run dev running:
 npm run scheduled-check
-# 32 scheduled handler checks: off does nothing, on syncs pending contacts,
-# last-run summary is saved, turning it off stops later runs, a saved cursor resumes
-# on the next cron run and resets when the pass finishes, a scheduled run updates
-# an edited linked contact and deletes an inactive linked contact in Google,
-# recent runs are saved, repeated failed runs fill the history, and only the
-# latest 5 runs stay stored
+
+# Chrome or Edge is also required for the browser check:
+npm run smoke
+# Set SMOKE_BROWSER_PATH to choose a browser executable, or SMOKE_HEADED=1 to watch the run.
 ```
+
+See [Verification status](#verification-status) for the test counts and what each check covers.
 
 The E2E, smoke, and scheduled checks temporarily clear the saved Google settings row, back up and reset the local admin account row, clean local rows through the API, and reset the mock before they run. They then load the sample contacts with `/__mock/seed`, and restore the original saved settings and admin account when they finish, so they can be repeated. The smoke check also cleans up after itself.
 
@@ -256,7 +225,7 @@ The E2E, smoke, and scheduled checks temporarily clear the saved Google settings
 
 ## API routes
 
-All routes except `/api/session`, `/api/auth/local/login`, `/api/logout`, and first-time Google settings need the session cookie. While the local admin account still has the default password, every app API except `/api/session` and `/api/auth/local/change-password` returns `403` with `code: "password_change_required"`. `/api/settings/google` also allows a signed-out `GET` or `PUT` only while no Google configuration exists (no saved settings row and no working Google configuration from `.dev.vars`). `POST`, `PUT`, `PATCH`, and `DELETE` reject a different `Origin`.
+The local admin password is the only way to get an admin session. There are no Google OAuth sign-in routes. All routes except `/api/session`, `/api/auth/local/login`, `/api/logout`, and first-time Google settings need the session cookie. While the local admin account still has the default password, every app API except `/api/session` and `/api/auth/local/change-password` returns `403` with `code: "password_change_required"`. `/api/settings/google` also allows a signed-out `GET` or `PUT` only while no Google configuration exists (no saved settings row and no working Google configuration from `.dev.vars`). `POST`, `PUT`, `PATCH`, and `DELETE` reject a different `Origin`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -311,7 +280,7 @@ The local SQLite file is `data/contacts.sqlite` by default. The server runs pend
 
 `migrations/0007_google_settings.sql` creates the single-row table:
 
-- `google_settings`: `domain`, `client_id`, `client_secret`, `refresh_token`, `updated_at`. Saved non-empty fields override `.dev.vars` for contacts sync and scheduled sync. The migration keeps a legacy `allowed_emails` column, but the app does not use it.
+- `google_settings`: `domain`, `client_id`, `client_secret`, `refresh_token`, `updated_at`. Saved non-empty fields override `.dev.vars` for contacts sync and scheduled sync. The legacy `allowed_emails` column is ignored.
 
 `migrations/0008_admin_account.sql` creates the single-row table:
 
@@ -352,8 +321,8 @@ SQLite writes and successful Google links are saved after each contact, so a sto
 Verified locally:
 
 - `npm run check`: typecheck and 92 unit tests pass. They cover local admin password hashing, the default password hash in the migration and password rules, auth checks, SQLite adapter and migrations, config, contacts and sync, CSV, settings, schedule and lease behavior, and the empty mock start.
-- `npm run e2e` against the local SQLite server and mock: 104 API checks pass. They cover local admin sign-in, wrong-password rejection, required first password change, hidden setup details before the change, password rules, session rotation and old-session invalidation, signed-in password change with current-password confirmation, removed Google sign-in route, signed-out guards, Google settings, schedule, batched import and sync, delete retry rules, and CSV import/export.
-- `npm run smoke` in headless Chrome through Playwright: 88 browser checks pass on repeated runs. They cover local admin sign-in with `admin` / `password`, the required first-login password change, signed-in password change with current-password confirmation, wrong and short password errors, no Google sign-in button on the login page, login-screen Google setup, the Google Settings dialog with no Clear saved settings button, tab counts following sync, search and status changes (including inactive 1), contact filters, accent-insensitive name and department search in both directions, sort, add/edit/status/sync, CSV and schedule flows, layout at 1280 px and 390 px, console errors, and the temporary no-Google server check.
+- `npm run e2e` against the local SQLite server and mock: 106 API checks pass. They cover signed-out password change rejection, local admin sign-in, wrong-password rejection, the 15-minute sign-in lockout after ten failed attempts, required first password change, hidden setup details and blocked Google settings before the change, password rules, user name normalization, session rotation and old-session invalidation, signed-in password change with current-password confirmation (a wrong current password keeps the session valid), signed-out guards, Google settings, schedule, batched import and sync, delete retry rules, and CSV import/export. The check clears the lockout row before and after, so the local admin account is not left blocked.
+- `npm run smoke` in headless Chrome through Playwright: 89 browser checks pass on repeated runs. They cover local admin sign-in with `admin` / `password`, the required first-login password change, signed-in password change with current-password confirmation, cancel clearing the dialog fields, wrong and short password errors, login-screen Google setup, the Google Settings dialog, tab counts following sync, search and status changes (including inactive 1), contact filters, accent-insensitive name and department search in both directions, sort, add/edit/status/sync, CSV and schedule flows, layout at 1280 px and 390 px, console errors, and the temporary no-Google server check.
 - `npm run scheduled-check` against the local SQLite server and mock: 32 checks pass on repeated runs. They cover the off/on switch, batched sync and cursor resume, recent run history and its 5-run limit, and failed-contact retries.
 - Lease check with curl: while `running_until` was held in SQLite, `POST /api/sync` returned `409`, a scheduled run skipped, and both worked again after the lease cleared.
 - Preview switch check: the Scheduled sync card opens a confirmation, turns On, shows the saved last-run summary after a scheduled run, and turns Off again. The desktop and 390 px layouts have no sideways scroll.

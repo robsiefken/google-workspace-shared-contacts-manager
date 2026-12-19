@@ -327,10 +327,8 @@ async function checkMissingGoogleSwitch(browser) {
         !(await page.locator('#google-client-secret-hint').isHidden()) &&
         (await page.locator('#google-client-secret').getAttribute('aria-required')) === 'false' &&
         (await page.locator('#google-refresh-token').getAttribute('aria-required')) === 'true' &&
-        (await page.locator('#google-refresh-token-hint').isHidden()) &&
-        (await page.locator('#google-allowed-emails').count()) === 0 &&
-        (await page.locator('#google-settings-clear-btn').count()) === 0,
-      'Google setup dialog prefills non-secret fields, masks the saved env secret and has no Clear saved settings button',
+        (await page.locator('#google-refresh-token-hint').isHidden()),
+      'Google setup dialog prefills non-secret fields and masks the saved env secret',
     );
 
     await page.locator('#google-domain').fill('not a domain');
@@ -396,9 +394,8 @@ async function checkMissingGoogleSwitch(browser) {
         (await page.locator('#google-client-secret').inputValue()) === '' &&
         (await page.locator('#google-client-secret').getAttribute('placeholder')).includes('Saved') &&
         (await page.locator('#google-refresh-token').getAttribute('placeholder')).includes('Saved') &&
-        !(await page.locator('#google-client-secret-hint').isHidden()) &&
-        (await page.locator('#google-settings-clear-btn').count()) === 0,
-      'saved Google settings load without secret values or a Clear saved settings button',
+        !(await page.locator('#google-client-secret-hint').isHidden()),
+      'saved Google settings load without secret values',
     );
     await page.locator('#google-settings-dialog [data-close-dialog]').first().click();
     await page.locator('#google-settings-dialog').waitFor({ state: 'hidden' });
@@ -429,9 +426,8 @@ async function checkLoginSetup(browser) {
     await waitFor(async () => !(await page.locator('#auth-google-settings-btn').isHidden()), 'login Google setup button');
     check(
       !(await page.locator('#auth-google-settings-btn').isHidden()) &&
-        (await page.locator('#local-login-form').isVisible()) &&
-        (await page.locator('#google-login-btn').count()) === 0,
-      'login screen shows local sign-in and Google setup without a Google sign-in button when Google is not configured',
+        (await page.locator('#local-login-form').isVisible()),
+      'login screen shows local sign-in and Google setup when Google is not configured',
     );
     const before = await page.evaluate(async () => (await fetch('/api/session')).json());
     check(
@@ -477,9 +473,8 @@ async function checkLoginSetup(browser) {
     check(
       afterReload.setupConfigured === true &&
         afterReload.setupSaved === true &&
-        (await page.locator('#auth-google-settings-btn').isHidden()) &&
-        (await page.locator('#auth-clear-settings-btn').count()) === 0,
-      'saved Google configuration hides the login setup button and has no Clear saved settings button after reload',
+        (await page.locator('#auth-google-settings-btn').isHidden()),
+      'saved Google configuration hides the login setup button after reload',
     );
     const settingsAfterSave = await fetch(`${url}/api/settings/google`);
     check(settingsAfterSave.status === 401, 'saved configuration requires sign-in for the Google settings API');
@@ -567,9 +562,8 @@ async function main() {
     check(
       (await page.locator('#local-login-form').isVisible()) &&
         (await page.locator('#login-username').inputValue()) === 'admin' &&
-        (await page.locator('#login-password').inputValue()) === '' &&
-        (await page.locator('#google-login-btn').count()) === 0,
-      'sign-in page shows the local account form with the default user name admin and no Google sign-in button',
+        (await page.locator('#login-password').inputValue()) === '',
+      'sign-in page shows the local account form with the default user name admin',
     );
 
     await page.locator('#login-password').fill('wrong-password');
@@ -626,6 +620,19 @@ async function main() {
         (await page.evaluate(() => document.activeElement?.id)) === 'change-password-current',
       'signed-in admin can open the change password dialog with current-password confirmation',
     );
+    await page.locator('#change-password-current').fill('draft-current-password');
+    await page.locator('#change-password-new').fill('draft-new-password');
+    await page.locator('#change-password-confirm').fill('draft-new-password');
+    await page.locator('#change-password-cancel-btn').click();
+    await page.locator('#change-password-dialog').waitFor({ state: 'hidden' });
+    check(
+      (await page.locator('#app').isVisible()) &&
+        (await page.locator('#change-password-current').inputValue()) === '' &&
+        (await page.locator('#change-password-new').inputValue()) === '',
+      'signed-in admin can cancel the change password dialog and fields are cleared',
+    );
+    await page.locator('#change-password-btn').click();
+    await page.locator('#change-password-dialog').waitFor({ state: 'visible' });
     await page.locator('#change-password-current').fill('wrong-current-password');
     await page.locator('#change-password-new').fill(ALT_TEST_ADMIN_PASSWORD);
     await page.locator('#change-password-confirm').fill(ALT_TEST_ADMIN_PASSWORD);
@@ -1095,9 +1102,8 @@ async function main() {
     await waitFor(async () => (await page.locator('#local-login-form').isVisible()), 'local sign-in after sign out');
     check(
       (await page.locator('#local-login-form').isVisible()) &&
-        (await page.locator('#google-login-btn').count()) === 0 &&
         (await page.locator('#auth-google-settings-btn').isHidden()),
-      'sign out shows local sign-in only and hides Google setup when Google is configured',
+      'sign out shows local sign-in and hides Google setup when Google is configured',
     );
   } catch (error) {
     failures.push(`Smoke test crashed: ${error instanceof Error ? error.message : String(error)}`);

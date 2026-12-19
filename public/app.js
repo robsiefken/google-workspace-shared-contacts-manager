@@ -325,27 +325,19 @@ function setPasswordDialogMode(mustChange) {
     : 'Enter your current password, then choose a new one.';
 }
 
-function openPasswordChangeDialog() {
+function openPasswordChangeDialog(mustChange = false) {
   $('change-password-form').reset();
   clearPasswordChangeErrors();
-  setPasswordDialogMode(true);
+  setPasswordDialogMode(mustChange);
   openDialog($('change-password-dialog'));
-  $('change-password-new').focus();
-}
-
-function openAccountPasswordDialog() {
-  $('change-password-form').reset();
-  clearPasswordChangeErrors();
-  setPasswordDialogMode(false);
-  openDialog($('change-password-dialog'));
-  $('change-password-current').focus();
+  $(mustChange ? 'change-password-new' : 'change-password-current').focus();
 }
 
 function showAuthView() {
   showAuthShell();
   if (state.authenticated && state.mustChangePassword) {
     hideLoginError();
-    openPasswordChangeDialog();
+    openPasswordChangeDialog(true);
     return;
   }
   if (state.authNotice) {
@@ -360,7 +352,7 @@ function showAuthView() {
 function showPasswordChangeRequired() {
   showAuthShell();
   hideLoginError();
-  openPasswordChangeDialog();
+  openPasswordChangeDialog(true);
 }
 
 const PASSWORD_FIELD_ERRORS = {
@@ -458,7 +450,7 @@ async function submitPasswordChange(event) {
   event.preventDefault();
   if (state.changingPassword) return;
   clearPasswordChangeErrors();
-  const forced = Boolean(state.mustChangePassword);
+  const forced = state.mustChangePassword;
   const currentPassword = $('change-password-current').value;
   const newPassword = $('change-password-new').value;
   const confirmPassword = $('change-password-confirm').value;
@@ -484,11 +476,8 @@ async function submitPasswordChange(event) {
     const data = await api('/api/auth/local/change-password', {
       method: 'POST',
       body,
-      authRedirect: false,
     });
     applySession(data);
-    state.mustChangePassword = false;
-    $('change-password-form').reset();
     $('change-password-dialog').close();
     if (forced) {
       showApp();
@@ -496,6 +485,7 @@ async function submitPasswordChange(event) {
     }
     toast('Password changed.', 'success');
   } catch (error) {
+    if (error.silent) return;
     if (error.data?.fields?.current_password) {
       showPasswordChangeError(error.message, 'change-password-current');
     } else if (error.data?.fields?.new_password) {
@@ -511,9 +501,13 @@ async function submitPasswordChange(event) {
 }
 
 $('change-password-form').addEventListener('submit', submitPasswordChange);
-$('change-password-btn').addEventListener('click', openAccountPasswordDialog);
+$('change-password-btn').addEventListener('click', () => openPasswordChangeDialog(false));
 $('change-password-dialog').addEventListener('cancel', (event) => {
   if (state.authenticated && state.mustChangePassword) event.preventDefault();
+});
+$('change-password-dialog').addEventListener('close', () => {
+  $('change-password-form').reset();
+  clearPasswordChangeErrors();
 });
 
 $('logout-btn').addEventListener('click', async () => {

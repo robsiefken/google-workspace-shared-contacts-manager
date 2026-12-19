@@ -1,4 +1,4 @@
--- Failed sign-in counters per hashed client IP. Old rows are removed during login.
+-- Failed sign-in counters for the local admin account. Old rows are removed during login.
 CREATE TABLE login_attempts (
   client_key TEXT PRIMARY KEY,
   failures INTEGER NOT NULL,

@@ -42,6 +42,15 @@ export function resetAdminAccountToDefault() {
   }
 }
 
+export function clearLoginAttempts() {
+  const db = openDb();
+  try {
+    db.prepare('DELETE FROM login_attempts WHERE client_key = ?').run('local-admin');
+  } finally {
+    db.close();
+  }
+}
+
 export function restoreSavedAdminAccount(row) {
   try {
     const db = openDb();
